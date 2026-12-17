@@ -1,0 +1,43 @@
+{
+  "LEFT_CLICK": ["left click"],
+  "RIGHT_CLICK": ["right click"],
+  "DOUBLE_CLICK": ["double click"],
+  "SCROLL_UP": ["scroll up", "go up"],
+  "SCROLL_DOWN": ["scroll down", "go down"],
+  "DRAG": ["drag", "start drag"],
+  "DROP": ["drop", "release", "end drag"],
+  "MOUSE_BACK": ["go back", "navigate back"],
+  "MOUSE_FORWARD": ["go forward", "navigate forward"],
+
+  "OPEN_CHROME": ["open chrome", "launch chrome", "google chrome"],
+  "OPEN_VSCODE": ["open vs code", "open visual studio code", "open code editor"],
+  "OPEN_NOTEPAD": ["open notepad"],
+  "OPEN_CALCULATOR": ["open calculator"],
+  "OPEN_FILE_EXPLORER": ["open file explorer", "open explorer"],
+  "CLOSE_WINDOW": ["close window", "close application", "exit application"],
+  "MINIMIZE": ["minimize", "minimise", "hide window"],
+  "MAXIMIZE": ["maximize", "maximise"],
+
+  "COPY": ["copy", "copy that"],
+  "PASTE": ["paste", "paste it"],
+  "CUT": ["cut", "cut that"],
+  "UNDO": ["undo", "undo that"],
+  "REDO": ["redo", "redo that"],
+  "SELECT_ALL": ["select all"],
+  "ENTER": ["enter", "press enter"],
+  "ESCAPE": ["escape", "press escape"],
+
+  "NEW_TAB": ["new tab"],
+  "CLOSE_TAB": ["close tab", "remove tab"],
+  "REFRESH": ["refresh", "reload page"],
+  "NEXT_TAB": ["next tab"],
+  "PREVIOUS_TAB": ["previous tab", "prior tab"],
+  "ADDRESS_BAR": ["address bar", "go to address bar"],
+
+  "VOLUME_UP": ["volume up", "increase volume"],
+  "VOLUME_DOWN": ["volume down", "decrease volume"],
+  "MUTE": ["mute", "mute volume"],
+  "SCREENSHOT": ["screenshot", "take screenshot"],
+  "LOCK": ["lock", "lock screen", "lock computer"],
+  "OPEN_SETTINGS": ["open settings"]
+}

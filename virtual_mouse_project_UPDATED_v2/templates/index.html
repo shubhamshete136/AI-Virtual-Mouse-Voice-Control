@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="color-scheme" content="dark"/>
+<title>AI Virtual Mouse Dashboard</title>
+<style>
+  :root {
+    --bg:#101014; --side:#15151c; --card:#1b1b24; --surf:#22222d;
+    --line:#2a2a36; --line2:#383846;
+    --text:#f5f5f7; --dim:#a1a1aa; --faint:#71717a;
+    --violet:#8b5cf6; --violet-l:#a78bfa; --violet-d:#2b2250;
+    --silver:#c4c7d0; --silver-d:#8d909c;
+    --ok:#5fb58a; --ok-d:#173226; --warn:#d9a441; --warn-d:#3a2d12; --err:#d4655c; --err-d:#3a1a18;
+    --sw:248px;
+    --sans:"Segoe UI",Inter,system-ui,-apple-system,Roboto,Arial,sans-serif;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45;min-height:100vh}
+  button,input,select{font:inherit;color:inherit}
+  ::selection{background:var(--violet-d)}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+  .hidden{display:none!important}
+
+  /* ---------- layout ---------- */
+  .app{display:grid;grid-template-columns:var(--sw) minmax(0,1fr);min-height:100vh;transition:grid-template-columns .18s ease}
+  .app.collapsed{--sw:68px}
+  .sidebar{position:sticky;top:0;height:100vh;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  .main{min-width:0;display:flex;flex-direction:column}
+  .content{padding:20px 24px 40px;max-width:1500px;width:100%}
+
+  /* ---------- sidebar ---------- */
+  .brand{display:flex;gap:10px;align-items:center;padding:16px 16px 14px;border-bottom:1px solid var(--line);min-height:68px}
+  .logo{flex:none;width:34px;height:34px;border-radius:8px;background:var(--violet-d);border:1px solid #3d3170;display:grid;place-items:center;color:var(--violet-l)}
+  .brand-t b{display:block;font-size:14px;font-weight:600;white-space:nowrap}
+  .brand-t span{display:block;font-size:11px;color:var(--faint);line-height:1.3;max-width:170px}
+  .nav{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 10px}
+  .nav h6{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600;padding:14px 8px 6px;white-space:nowrap}
+  .nav a{position:relative;display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:7px;color:var(--dim);text-decoration:none;cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
+  .nav a:hover{background:var(--surf);color:var(--text)}
+  .nav a.active{background:var(--violet-d);color:var(--text)}
+  .nav a.active::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--violet)}
+  .nav a.active .ic{color:var(--violet-l)}
+  .ic{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .side-foot{border-top:1px solid var(--line);padding:10px}
+  .user{display:flex;align-items:center;gap:10px;padding:6px 8px;min-width:0}
+  .avatar{flex:none;width:28px;height:28px;border-radius:50%;background:var(--surf);border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--silver);text-transform:uppercase}
+  .user-t{min-width:0}
+  .user-t b{display:block;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .user-t span{display:block;font-size:11px;color:var(--faint)}
+  .side-btn{width:100%;display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:7px;background:none;border:0;color:var(--dim);cursor:pointer;white-space:nowrap}
+  .side-btn:hover{background:var(--surf);color:var(--text)}
+  .collapsed .brand-t,.collapsed .nav h6 span,.collapsed .nav a span,.collapsed .user-t,.collapsed .side-btn span{display:none}
+  .collapsed .nav h6{height:1px;padding:0;margin:12px 10px;background:var(--line)}
+  .collapsed .brand{justify-content:center;padding:16px 0}
+  .collapsed .nav a,.collapsed .side-btn{justify-content:center;padding:9px 0}
+  .collapsed .user{justify-content:center}
+  .collapsed .nav a.active::before{left:-10px}
+  .collapsed .nav a[data-tip]:hover::after,.collapsed .side-btn[data-tip]:hover::after{content:attr(data-tip);position:fixed;left:76px;background:var(--surf);border:1px solid var(--line2);color:var(--text);padding:4px 9px;border-radius:6px;font-size:12px;z-index:50;pointer-events:none;white-space:nowrap}
+
+  /* ---------- header ---------- */
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(16,16,20,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .title{min-width:200px;flex:1 1 220px}
+  .title h1{font-size:18px;font-weight:600;letter-spacing:-.01em}
+  .title p{font-size:12.5px;color:var(--dim)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 9px;font-size:12px;color:var(--dim);white-space:nowrap}
+  .chip b{font-weight:500;color:var(--silver)}
+  .chip .v{color:var(--text)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+  .t-ok .dot{background:var(--ok)} .t-warn .dot{background:var(--warn)} .t-err .dot{background:var(--err)}
+  .t-ok .v{color:var(--ok)} .t-warn .v{color:var(--warn)} .t-err .v{color:var(--err)}
+  .clock{font-family:var(--mono);font-size:12px;color:var(--faint);text-align:right;white-space:nowrap}
+  .btns{display:flex;gap:8px}
+  .btn{border:1px solid var(--line2);background:var(--surf);color:var(--text);padding:7px 16px;border-radius:7px;font-weight:500;cursor:pointer;transition:background .12s,border-color .12s}
+  .btn:hover:not(:disabled){border-color:var(--silver-d)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.primary{background:var(--violet);border-color:var(--violet);color:#fff}
+  .btn.primary:hover:not(:disabled){background:#7c4ee6;border-color:#7c4ee6}
+  .btn.danger{background:transparent;border-color:#6b2f2b;color:var(--err)}
+  .btn.danger:hover:not(:disabled){background:var(--err-d);border-color:var(--err)}
+  .btn.small{padding:4px 10px;font-size:12.5px}
+  .btn.on{background:var(--violet-d);border-color:var(--violet)}
+
+  /* ---------- banner / guidance ---------- */
+  .banner{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 16px;margin-bottom:16px}
+  .banner .dot{margin-top:6px;width:10px;height:10px}
+  .banner b{font-size:15px;font-weight:600}
+  .banner p{color:var(--dim);font-size:13px}
+  .banner.t-ok{border-color:#25503b} .banner.t-warn{border-color:#5a4720} .banner.t-err{border-color:#6b2f2b}
+  .guide{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .guide .g{border:1px solid var(--line);border-left-width:3px;background:var(--card);border-radius:8px;padding:10px 14px}
+  .guide .g.t-err{border-left-color:var(--err)} .guide .g.t-warn{border-left-color:var(--warn)}
+  .guide .g b{display:block;font-weight:600;font-size:13.5px}
+  .guide .g p{color:var(--dim);font-size:13px}
+  details.tech{margin-top:6px;font-size:12px;color:var(--faint)}
+  details.tech summary{cursor:pointer}
+  details.tech code{display:block;margin-top:4px;font-family:var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--dim)}
+
+  /* ---------- cards ---------- */
+  .grid{display:grid;gap:16px}
+  .g-metrics{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+  .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g-main{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+  @media (max-width:1180px){.g-main,.g-3{grid-template-columns:minmax(0,1fr)} .g-2{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .card>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .card>header h2{font-size:13px;font-weight:600;letter-spacing:.01em}
+  .card>header .tag{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+  .card .body{padding:16px}
+  .section-title{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:600;margin:20px 0 10px}
+  .metric{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 15px;min-height:88px}
+  .metric .k{font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:7px}
+  .metric .v{font-size:22px;font-weight:600;margin-top:4px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+  .metric .v.long{font-size:15px;white-space:normal;line-height:1.25}
+  .metric .v small{font-size:12px;font-weight:500;color:var(--faint);margin-left:3px}
+  .metric .s{font-size:11.5px;color:var(--faint);margin-top:2px;min-height:16px}
+  .metric.t-ok .v.state{color:var(--ok)} .metric.t-warn .v.state{color:var(--warn)} .metric.t-err .v.state{color:var(--err)}
+  .metric .v.text{font-size:16px;line-height:1.7}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font-size:13px}
+  .kv dt{color:var(--dim)} .kv dd{font-family:var(--mono);font-size:12.5px;text-align:right;overflow-wrap:anywhere}
+  .kv dd.t-ok{color:var(--ok)} .kv dd.t-warn{color:var(--warn)} .kv dd.t-err{color:var(--err)}
+  .bar{height:6px;background:var(--surf);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--violet);width:0;transition:width .25s}
+  .empty{color:var(--faint);font-size:12.5px;text-align:center;padding:26px 16px}
+  .note{color:var(--faint);font-size:12px}
+
+  /* ---------- video ---------- */
+  .feed{position:relative;background:#09090c;aspect-ratio:16/9;border-radius:0 0 10px 10px;overflow:hidden;display:grid;place-items:center}
+  .feed img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#09090c}
+  .feed .msg{position:relative;text-align:center;padding:20px;color:var(--dim);max-width:460px;font-size:13.5px}
+  .feed .msg b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+  .feed .msg.err b{color:var(--err)}
+  .feed .ovl{position:absolute;left:10px;top:10px;display:flex;gap:6px;z-index:2}
+  .badge{background:rgba(16,16,20,.82);border:1px solid var(--line2);border-radius:6px;padding:3px 9px;font-family:var(--mono);font-size:11.5px;color:var(--silver)}
+  .badge.v{color:var(--violet-l);border-color:#3d3170}
+  .spin{width:22px;height:22px;border:2px solid var(--line2);border-top-color:var(--violet);border-radius:50%;margin:0 auto 10px;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .feed-slot{display:block}
+  .screenmap{position:relative;background:var(--surf);border:1px solid var(--line2);border-radius:6px;aspect-ratio:16/10;width:100%}
+  .screenmap i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--violet);left:0;top:0;transition:left .1s,top .1s}
+
+  /* ---------- gestures ---------- */
+  .gest{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .gcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;gap:14px;transition:border-color .12s,background .12s}
+  .gcard .em{flex:none;width:52px;height:52px;border-radius:12px;background:var(--surf);display:grid;place-items:center;font-size:26px;border:1px solid var(--line)}
+  .gcard h3{font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .gcard h3 code{font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--faint);background:var(--surf);padding:1px 6px;border-radius:4px}
+  .gcard p{color:var(--dim);font-size:12.5px;margin-top:2px}
+  .gcard .act{margin-top:7px;font-size:12px;color:var(--silver)}
+  .gcard.live{border-color:var(--violet);background:#1e1a30}
+  .gcard.live .em{background:var(--violet-d);border-color:#4a3c8a}
+
+  /* ---------- voice ---------- */
+  .wave{display:block;width:100%;height:120px;background:var(--surf);border-radius:8px;border:1px solid var(--line)}
+  .hearing{margin-top:10px;min-height:22px;font-family:var(--mono);font-size:13px;color:var(--dim)}
+  .hearing b{color:var(--text);font-weight:500}
+  .lastcmd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:12px}
+  .pill{font-size:11px;font-family:var(--mono);padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--silver)}
+  .pill.ok{color:var(--ok);border-color:#25503b;background:var(--ok-d)} .pill.err{color:var(--err);border-color:#6b2f2b;background:var(--err-d)} .pill.mute{color:var(--faint)}
+  .hist{list-style:none;max-height:220px;overflow:auto;font-size:13px}
+  .hist li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+  .hist li:first-child{border-top:0}
+  .hist .t{font-family:var(--mono);font-size:11.5px;color:var(--faint);flex:none}
+  .hist .x{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cat{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:var(--surf)}
+  .cat summary{cursor:pointer;padding:9px 14px;font-weight:600;font-size:13px;display:flex;justify-content:space-between;list-style:none}
+  .cat summary::-webkit-details-marker{display:none}
+  .cat summary span{font-weight:400;color:var(--faint);font-size:12px;font-family:var(--mono)}
+  .cmds{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;padding:4px 12px 12px}
+  .cmd{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;transition:border-color .12s,background .12s}
+  .cmd b{display:block;font-size:12.5px;font-weight:600}
+  .cmd span{display:block;font-size:12px;color:var(--dim);font-family:var(--mono);margin-top:2px;overflow-wrap:anywhere}
+  .cmd.live{border-color:var(--violet);background:#1e1a30}
+  .input{background:var(--surf);border:1px solid var(--line2);border-radius:7px;padding:6px 10px;min-width:0}
+  .input:focus{outline:none;border-color:var(--violet)}
+
+  /* ---------- charts ---------- */
+  .chart{position:relative;height:230px}
+  .chart canvas{width:100%;height:100%;display:block}
+  .chart .empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);padding:0 16px 12px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .donut-wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:center;height:230px}
+  .donut-wrap canvas{width:190px;height:190px}
+
+  /* ---------- logs ---------- */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .grow{flex:1;min-width:160px}
+  .console{background:#0d0d11;border:1px solid var(--line);border-radius:10px;height:calc(100vh - 290px);min-height:300px;overflow:auto;padding:10px 14px;font-family:var(--mono);font-size:12.5px;line-height:1.7}
+  .logline{display:flex;gap:10px;white-space:pre-wrap;word-break:break-word}
+  .logline .tm{color:var(--faint);flex:none}
+  .logline .lv{flex:none;width:62px;font-weight:600}
+  .logline .cp{flex:none;width:84px;color:var(--silver-d)}
+  .lv-INFO{color:var(--silver)} .lv-WARNING{color:var(--warn)} .lv-ERROR{color:var(--err)} .lv-SUCCESS{color:var(--ok)}
+  .logline.wait{color:var(--faint)}
+
+  /* ---------- checklist ---------- */
+  .steps{list-style:none}
+  .steps li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+  .steps li:first-child{border-top:0}
+  .steps .m{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1px solid var(--line2);color:var(--faint)}
+  .steps .t-ok .m{background:var(--ok-d);border-color:#25503b;color:var(--ok)}
+  .steps .t-err .m{background:var(--err-d);border-color:#6b2f2b;color:var(--err)}
+  .steps .t-warn .m{border-color:#5a4720;color:var(--warn)}
+  .steps .l{flex:1}
+  .steps .r{font-size:12px;color:var(--faint)}
+  table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+  table.tbl td,table.tbl th{padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+  table.tbl th{color:var(--faint);font-weight:500;font-size:12px;border-top:0}
+  table.tbl td:last-child{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
+  .stack-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .stack-chips span{background:var(--surf);border:1px solid var(--line2);border-radius:6px;padding:4px 10px;font-size:12.5px;color:var(--silver)}
+  .help ol,.help ul{margin:6px 0 0 20px;color:var(--dim)} .help li{margin:4px 0}
+  .help h3{font-size:14px;margin-bottom:4px}
+  pre.raw{font-family:var(--mono);font-size:11.5px;color:var(--dim);background:#0d0d11;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:300px;overflow:auto;white-space:pre-wrap}
+
+  @media (max-width:900px){
+    .app{--sw:68px}
+    .brand-t,.nav h6 span,.nav a span,.user-t,.side-btn span{display:none}
+    .nav h6{height:1px;padding:0;margin:12px 10px;background:var(--line)}
+    .brand{justify-content:center;padding:16px 0}
+    .nav a,.side-btn{justify-content:center;padding:9px 0}
+    .content{padding:14px}
+    .topbar{padding:10px 14px}
+    #collapseBtn{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- icon sprite (line icons) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5 3l12 8-5.2 1.3L14.6 19l-2.4 1-2.7-6.5L5 17z"/></symbol>
+  <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5M14 10.5V5.5a1.5 1.5 0 0 1 3 0V13M8 13l-1.6-2.2a1.5 1.5 0 0 0-2.4 1.8L7 18a6 6 0 0 0 5 3h1.5a5.5 5.5 0 0 0 5.5-5.5V13"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></symbol>
+  <symbol id="i-config" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1.9-1.1 1.6M12 16.8v.1"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/></symbol>
+</svg>
+
+<div class="app" id="app">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo"><svg class="ic"><use href="#i-logo"/></svg></div>
+      <div class="brand-t"><b>Virtual Mouse</b><span>AI-Based Virtual Mouse &amp; Voice Recognition System</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <h6><span>Main menu</span></h6>
+      <a data-view="overview" data-tip="Overview"><svg class="ic"><use href="#i-overview"/></svg><span>Overview</span></a>
+      <a data-view="monitor" data-tip="Live Monitor"><svg class="ic"><use href="#i-monitor"/></svg><span>Live Monitor</span></a>
+      <a data-view="gestures" data-tip="Gesture Recognition"><svg class="ic"><use href="#i-hand"/></svg><span>Gesture Recognition</span></a>
+      <a data-view="voice" data-tip="Voice Control"><svg class="ic"><use href="#i-mic"/></svg><span>Voice Control</span></a>
+      <a data-view="analytics" data-tip="Analytics"><svg class="ic"><use href="#i-chart"/></svg><span>Analytics</span></a>
+      <h6><span>System</span></h6>
+      <a data-view="logs" data-tip="System Logs"><svg class="ic"><use href="#i-log"/></svg><span>System Logs</span></a>
+      <a data-view="devices" data-tip="Camera &amp; Audio Status"><svg class="ic"><use href="#i-devices"/></svg><span>Camera &amp; Audio Status</span></a>
+      <a data-view="config" data-tip="System Configuration"><svg class="ic"><use href="#i-config"/></svg><span>System Configuration</span></a>
+      <h6><span>Other</span></h6>
+      <a data-view="about" data-tip="About Project"><svg class="ic"><use href="#i-info"/></svg><span>About Project</span></a>
+      <a data-view="help" data-tip="Help / Documentation"><svg class="ic"><use href="#i-help"/></svg><span>Help / Documentation</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="user" id="userBox"><div class="avatar" id="avatar">?</div><div class="user-t"><b id="userName">—</b><span>Admin session</span></div></div>
+      <button class="side-btn" id="logoutBtn" data-tip="Log out"><svg class="ic"><use href="#i-logout"/></svg><span>Log out</span></button>
+      <button class="side-btn" id="collapseBtn" data-tip="Expand / collapse sidebar"><svg class="ic"><use href="#i-collapse"/></svg><span>Collapse</span></button>
+    </div>
+  </aside>
+
+  <!-- ===================== MAIN ===================== -->
+  <div class="main">
+    <header class="topbar">
+      <div class="title"><h1 id="pageTitle">Overview</h1><p id="pageDesc"></p></div>
+      <div class="chips">
+        <span class="chip" id="chip-sys"><i class="dot"></i><b>System</b><span class="v">Checking…</span></span>
+        <span class="chip" id="chip-cam"><i class="dot"></i><b>Camera</b><span class="v">Checking…</span></span>
+        <span class="chip" id="chip-mic"><i class="dot"></i><b>Mic</b><span class="v">Checking…</span></span>
+        <span class="chip" id="chip-vosk"><i class="dot"></i><b>Vosk</b><span class="v">Checking…</span></span>
+      </div>
+      <div class="clock" id="clock">—</div>
+      <div class="btns">
+        <button class="btn primary" id="startBtn" disabled>Start System</button>
+        <button class="btn danger" id="stopBtn" disabled>Stop System</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="guide" id="guide"></div>
+
+      <!-- ============ OVERVIEW ============ -->
+      <section class="view" id="view-overview">
+        <div class="banner" id="banner"><i class="dot"></i><div><b id="bannerT">Checking…</b><p id="bannerP"></p></div></div>
+        <div class="grid g-metrics" id="metrics"></div>
+        <div class="grid g-main" style="margin-top:16px">
+          <div class="card"><header><h2>Live preview</h2><span class="tag" id="ov-engine">—</span></header><div class="feed-slot" id="slot-overview"></div></div>
+          <div class="card"><header><h2>Session activity</h2><span class="tag" id="sess-dur">—</span></header>
+            <div class="body"><dl class="kv" id="sessKv"></dl><p class="note" style="margin-top:12px">Counts cover completed actions in the current engine run. They reset when the system is started again.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ LIVE MONITOR ============ -->
+      <section class="view hidden" id="view-monitor">
+        <div class="grid g-main">
+          <div class="card"><header><h2>Live webcam</h2><span class="tag" id="mon-engine">—</span></header><div class="feed-slot" id="slot-monitor"></div></div>
+          <div class="grid" style="align-content:start">
+            <div class="card"><header><h2>Real-time monitor</h2></header><div class="body"><dl class="kv" id="monKv"></dl></div></div>
+            <div class="card"><header><h2>Cursor position</h2><span class="tag" id="cursorTag">X 0 · Y 0</span></header><div class="body"><div class="screenmap" id="screenmap"><i id="cursorDot"></i></div><p class="note" style="margin-top:8px" id="screenNote">Screen size unknown until the engine reports it.</p></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ GESTURES ============ -->
+      <section class="view hidden" id="view-gestures">
+        <div class="card" style="margin-bottom:16px"><div class="body" style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">
+          <div><div class="note">Detected now</div><div style="font-size:20px;font-weight:600" id="g-now">—</div></div>
+          <div style="flex:1;min-width:200px"><div class="note" style="display:flex;justify-content:space-between"><span>Recognition confidence</span><span id="g-conf">—</span></div><div class="bar" style="margin-top:6px"><i id="g-confbar"></i></div></div>
+          <div><div class="note">Engine</div><div id="g-engine" style="font-family:var(--mono);font-size:13px">—</div></div>
+        </div></div>
+        <div class="gest" id="gest"></div>
+        <p class="note" style="margin-top:14px">Clicks and the drag start fire once per confirmed pose. Hold the pose for a moment, then change pose to arm the next action. Scrolling is continuous while the two-finger pose is held above or below the centre of the camera view.</p>
+      </section>
+
+      <!-- ============ VOICE ============ -->
+      <section class="view hidden" id="view-voice">
+        <div class="grid g-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)">
+          <div class="grid" style="align-content:start">
+            <div class="card"><header><h2>Microphone input</h2><span class="tag" id="v-state">—</span></header>
+              <div class="body"><canvas class="wave" id="wave"></canvas>
+                <div class="hearing" id="hearing"></div>
+                <div class="lastcmd"><div><div class="note">Last recognized</div><div id="lc-text" style="font-family:var(--mono)">—</div></div><div style="text-align:right"><span class="pill mute" id="lc-pill">—</span><div class="note" id="lc-lat" style="margin-top:4px">—</div></div></div>
+              </div></div>
+            <div class="card"><header><h2>Voice engine</h2></header><div class="body"><dl class="kv" id="voiceKv"></dl><div id="unreach" class="note hidden" style="margin-top:10px"></div></div></div>
+            <div class="card"><header><h2>Command history</h2><span class="tag">this page session</span></header><div class="body"><ul class="hist" id="vhist"></ul><div class="empty" id="vhistEmpty">No voice input recorded yet.</div></div></div>
+          </div>
+          <div class="card" style="align-self:start"><header><h2>Voice commands</h2><span class="tag" id="vc-total">—</span></header>
+            <div class="body"><div class="toolbar"><input class="input grow" id="vcSearch" placeholder="Search commands or phrases…" aria-label="Search voice commands"/></div><div id="vcRef"></div><div class="empty hidden" id="vcNone">No command matches your search.</div></div></div>
+        </div>
+      </section>
+
+      <!-- ============ ANALYTICS ============ -->
+      <section class="view hidden" id="view-analytics">
+        <p class="note" style="margin-bottom:14px">Charts use real telemetry collected by this page while it is open (about one sample per second) and the engine's own action counters. Nothing is simulated. Refreshing the page clears the browser-side history.</p>
+        <div class="grid g-2" id="charts"></div>
+      </section>
+
+      <!-- ============ LOGS ============ -->
+      <section class="view hidden" id="view-logs">
+        <div class="toolbar">
+          <input class="input grow" id="logSearch" placeholder="Search logs…" aria-label="Search logs"/>
+          <select class="input" id="logLevel" aria-label="Filter by level"><option value="">All levels</option><option>INFO</option><option>WARNING</option><option>ERROR</option><option>SUCCESS</option></select>
+          <button class="btn small" id="logPause">Pause</button>
+          <button class="btn small on" id="logScroll">Auto-scroll: on</button>
+          <button class="btn small" id="logClear">Clear display</button>
+          <span class="note" id="logCount"></span>
+        </div>
+        <div class="console" id="console"></div>
+        <p class="note" style="margin-top:8px">“Clear display” only empties this view. The server log buffer and <code>logs/auth_audit.log</code> are not touched.</p>
+      </section>
+
+      <!-- ============ DEVICES ============ -->
+      <section class="view hidden" id="view-devices">
+        <div class="grid g-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <div class="card"><header><h2>Start-up checklist</h2></header><div class="body"><ul class="steps" id="steps"></ul></div></div>
+          <div class="grid" style="align-content:start">
+            <div class="card"><header><h2>Camera</h2><span class="tag" id="dv-cam">—</span></header><div class="body"><dl class="kv" id="camKv"></dl></div></div>
+            <div class="card"><header><h2>Microphone</h2><span class="tag" id="dv-mic">—</span></header><div class="body"><dl class="kv" id="micKv"></dl></div></div>
+            <div class="card"><header><h2>Vosk speech engine</h2><span class="tag" id="dv-vosk">—</span></header><div class="body"><dl class="kv" id="voskKv"></dl></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CONFIG ============ -->
+      <section class="view hidden" id="view-config">
+        <div class="grid g-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <div class="card"><header><h2>Active configuration</h2><span class="tag">read-only</span></header><div class="body"><table class="tbl" id="cfgTbl"></table><div class="empty hidden" id="cfgEmpty">Start the system to load its active configuration.</div></div></div>
+          <div class="card"><header><h2>Environment variables</h2><span class="tag">set before starting Flask</span></header><div class="body">
+            <table class="tbl"><tr><th>Variable</th><th>Purpose (default)</th></tr>
+              <tr><td>VM_HOST / VM_PORT</td><td>Dashboard address (0.0.0.0 / 5000). Use 127.0.0.1 to allow only this computer.</td></tr>
+              <tr><td>VM_CAMERA_INDEX</td><td>Which webcam to open (0).</td></tr>
+              <tr><td>VM_CAMERA_BACKEND</td><td>auto, dshow or msmf (auto). Try dshow on Windows if the camera is slow or fails to open.</td></tr>
+              <tr><td>VM_MIC_INDEX</td><td>Microphone device index (system default). List with <code>python voice_engine.py --list-devices</code>.</td></tr>
+              <tr><td>VOSK_MODEL_PATH</td><td>Folder of the Vosk model (models/vosk-model-small-en-us-0.15).</td></tr>
+              <tr><td>VM_VOICE_GRAMMAR</td><td>1 restricts Vosk to the known command phrases; 0 uses free-form recognition (1).</td></tr>
+              <tr><td>VM_VOICE_MIN_CONF</td><td>Minimum average word confidence to run a command (0.5).</td></tr>
+              <tr><td>VM_DET_CONF / VM_TRACK_CONF</td><td>MediaPipe detection / tracking confidence (0.7 / 0.7).</td></tr>
+              <tr><td>VM_DEADZONE_PX</td><td>Cursor movements smaller than this are ignored (3).</td></tr>
+              <tr><td>VM_MODEL_COMPLEXITY, VM_PROCESS_WIDTH</td><td>Hand-model speed/accuracy and processing width (0, 640).</td></tr>
+            </table></div></div>
+        </div>
+        <details class="tech" style="margin-top:16px"><summary>Developer: raw telemetry (last response)</summary><pre class="raw" id="rawTel">—</pre></details>
+      </section>
+
+      <!-- ============ ABOUT ============ -->
+      <section class="view hidden" id="view-about">
+        <div class="grid g-2" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+          <div class="card"><header><h2>AI-Based Virtual Mouse &amp; Voice Recognition System</h2></header><div class="body help">
+            <p style="color:var(--dim)">A final-year engineering project that controls the computer without a physical mouse. A webcam tracks one hand with MediaPipe and a rule-based gesture classifier (optionally an SVM trained on your own samples) moves the cursor, clicks, scrolls and drags. A microphone feeds an offline Vosk recognizer that runs 37 keyboard, browser, application and system commands. A Flask dashboard, protected by an admin login, starts and stops the engine and shows its live status.</p>
+            <h3 style="margin-top:16px">Pipeline</h3>
+            <ul><li>Webcam → OpenCV frame grabber → MediaPipe hand landmarks → gesture classifier + stabilizer → Kalman-smoothed cursor → PyAutoGUI</li><li>Microphone → PyAudio stream → Vosk (command grammar) → whole-phrase matching → PyAutoGUI / OS actions</li><li>Engine process → telemetry (stdout) → Flask → this dashboard</li></ul>
+          </div></div>
+          <div class="grid" style="align-content:start">
+            <div class="card"><header><h2>Technology stack</h2></header><div class="body"><div class="stack-chips"><span>Python</span><span>Flask</span><span>OpenCV</span><span>MediaPipe Hands</span><span>NumPy</span><span>scikit-learn (optional SVM)</span><span>Vosk (offline ASR)</span><span>PyAudio</span><span>PyAutoGUI</span><span>psutil</span></div></div></div>
+            <div class="card"><header><h2>Project details</h2></header><div class="body"><dl class="kv"><dt>Developer</dt><dd>—</dd><dt>Guide</dt><dd>—</dd><dt>Institution</dt><dd>—</dd><dt>Voice commands</dt><dd>37</dd><dt>Gestures</dt><dd>6</dd></dl><p class="note" style="margin-top:10px">Fill in the “—” fields directly in <code>templates/index.html</code> (About section).</p></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ HELP ============ -->
+      <section class="view hidden" id="view-help">
+        <div class="grid g-2 help" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <div class="card"><header><h2>Getting started</h2></header><div class="body">
+            <h3>1. Position your hand</h3><ul><li>Sit about an arm's length from the webcam with even lighting on your hand.</li><li>Keep one hand inside the green rectangle shown on the video, palm facing the camera.</li></ul>
+            <h3 style="margin-top:12px">2. Start the camera</h3><ul><li>Press <b>Start System</b>. The camera chip turns green (Processing) once frames arrive.</li><li>If it stays red, see “Camera unavailable” on the right.</li></ul>
+            <h3 style="margin-top:12px">3. Enable the microphone</h3><ul><li>Allow microphone access in Windows Settings → Privacy → Microphone.</li><li>The Mic chip shows Connected, and Listening while it hears sound. The Vosk chip shows Engine ready.</li></ul>
+            <h3 style="margin-top:12px">4. Use the six gestures</h3><ul><li>See <b>Gesture Recognition</b> for the poses. Hold a click pose for a moment; it fires once.</li></ul>
+            <h3 style="margin-top:12px">5. Speak commands</h3><ul><li>Say a phrase exactly as listed under <b>Voice Control</b>, pause briefly, and wait for it to run. Phrases like “copy” and “copy that” are both accepted.</li></ul>
+            <h3 style="margin-top:12px">6. Stop safely</h3><ul><li>Press <b>Stop System</b>. This releases a held mouse button, the camera and the microphone. Then log out.</li></ul>
+          </div></div>
+          <div class="card"><header><h2>Problems and what to do</h2></header><div class="body">
+            <h3>Camera unavailable</h3><ul><li>Close Zoom, Teams or the Camera app, check Windows camera privacy, press Stop then Start.</li><li>Set <code>VM_CAMERA_INDEX=1</code> or <code>VM_CAMERA_BACKEND=dshow</code> if you have several cameras.</li></ul>
+            <h3 style="margin-top:12px">Microphone unavailable</h3><ul><li>Check the microphone is connected and allowed. Run <code>python voice_engine.py --list-devices</code> and set <code>VM_MIC_INDEX</code>.</li></ul>
+            <h3 style="margin-top:12px">Vosk model missing</h3><ul><li>Download vosk-model-small-en-us-0.15, unzip it into <code>models/</code> so the folder <code>models/vosk-model-small-en-us-0.15</code> exists, then Stop and Start.</li></ul>
+            <h3 style="margin-top:12px">Authentication failure</h3><ul><li>After 5 wrong passwords the account is locked for 60 seconds. Create or reset the admin with <code>python auth.py --set-admin</code>.</li></ul>
+            <h3 style="margin-top:12px">Backend connection lost</h3><ul><li>The Flask window was closed or crashed. Start it again and reload this page.</li></ul>
+            <h3 style="margin-top:12px">Recognition engine error</h3><ul><li>Open <b>System Logs</b>, filter by ERROR, and check <b>Camera &amp; Audio Status</b> for the failing stage.</li></ul>
+          </div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- the single live-video element; it is moved into whichever view is visible -->
+<div class="feed" id="feed" style="display:none">
+  <img id="feedImg" alt="Live camera feed" class="hidden"/>
+  <div class="ovl hidden" id="feedOvl"><span class="badge v" id="ovG">IDLE</span><span class="badge" id="ovC">—</span><span class="badge" id="ovF">—</span></div>
+  <div class="msg" id="feedMsg"><b>Camera off</b>Press Start System to begin tracking.</div>
+</div>
+
+<script>
+"use strict";
+/* ===================================================================
+   Reference data (kept in sync with commands.json by build step)
+   =================================================================== */
+const VOICE_REF = [{"cat": "Mouse", "items": [{"key": "LEFT_CLICK", "label": "Left Click", "phrases": ["left click"]}, {"key": "RIGHT_CLICK", "label": "Right Click", "phrases": ["right click"]}, {"key": "DOUBLE_CLICK", "label": "Double Click", "phrases": ["double click"]}, {"key": "SCROLL_UP", "label": "Scroll Up", "phrases": ["scroll up", "go up"]}, {"key": "SCROLL_DOWN", "label": "Scroll Down", "phrases": ["scroll down", "go down"]}, {"key": "DRAG", "label": "Drag", "phrases": ["drag", "start drag"]}, {"key": "DROP", "label": "Drop", "phrases": ["drop", "release", "end drag"]}, {"key": "MOUSE_BACK", "label": "Mouse Back", "phrases": ["go back", "navigate back"]}, {"key": "MOUSE_FORWARD", "label": "Mouse Forward", "phrases": ["go forward", "navigate forward"]}]}, {"cat": "Applications", "items": [{"key": "OPEN_CHROME", "label": "Open Chrome", "phrases": ["open chrome", "launch chrome", "google chrome"]}, {"key": "OPEN_VSCODE", "label": "Open Vscode", "phrases": ["open vs code", "open visual studio code", "open code editor"]}, {"key": "OPEN_NOTEPAD", "label": "Open Notepad", "phrases": ["open notepad"]}, {"key": "OPEN_CALCULATOR", "label": "Open Calculator", "phrases": ["open calculator"]}, {"key": "OPEN_FILE_EXPLORER", "label": "Open File Explorer", "phrases": ["open file explorer", "open explorer"]}, {"key": "CLOSE_WINDOW", "label": "Close Window", "phrases": ["close window", "close application", "exit application"]}, {"key": "MINIMIZE", "label": "Minimize", "phrases": ["minimize", "minimise", "hide window"]}, {"key": "MAXIMIZE", "label": "Maximize", "phrases": ["maximize", "maximise"]}]}, {"cat": "Keyboard", "items": [{"key": "COPY", "label": "Copy", "phrases": ["copy", "copy that"]}, {"key": "PASTE", "label": "Paste", "phrases": ["paste", "paste it"]}, {"key": "CUT", "label": "Cut", "phrases": ["cut", "cut that"]}, {"key": "UNDO", "label": "Undo", "phrases": ["undo", "undo that"]}, {"key": "REDO", "label": "Redo", "phrases": ["redo", "redo that"]}, {"key": "SELECT_ALL", "label": "Select All", "phrases": ["select all"]}, {"key": "ENTER", "label": "Enter", "phrases": ["enter", "press enter"]}, {"key": "ESCAPE", "label": "Escape", "phrases": ["escape", "press escape"]}]}, {"cat": "Browser", "items": [{"key": "NEW_TAB", "label": "New Tab", "phrases": ["new tab"]}, {"key": "CLOSE_TAB", "label": "Close Tab", "phrases": ["close tab", "remove tab"]}, {"key": "REFRESH", "label": "Refresh", "phrases": ["refresh", "reload page"]}, {"key": "NEXT_TAB", "label": "Next Tab", "phrases": ["next tab"]}, {"key": "PREVIOUS_TAB", "label": "Previous Tab", "phrases": ["previous tab", "prior tab"]}, {"key": "ADDRESS_BAR", "label": "Address Bar", "phrases": ["address bar", "go to address bar"]}]}, {"cat": "System", "items": [{"key": "VOLUME_UP", "label": "Volume Up", "phrases": ["volume up", "increase volume"]}, {"key": "VOLUME_DOWN", "label": "Volume Down", "phrases": ["volume down", "decrease volume"]}, {"key": "MUTE", "label": "Mute", "phrases": ["mute", "mute volume"]}, {"key": "SCREENSHOT", "label": "Screenshot", "phrases": ["screenshot", "take screenshot"]}, {"key": "LOCK", "label": "Lock", "phrases": ["lock", "lock screen", "lock computer"]}, {"key": "OPEN_SETTINGS", "label": "Open Settings", "phrases": ["open settings"]}]}];
+
+const GESTURES = [
+  {id:"move",        emoji:"☝️", name:"Pointer",     desc:"Index finger extended.",                                  action:"Moves the cursor."},
+  {id:"left_click",  emoji:"✋", name:"Left Click",  desc:"Four fingers extended.",                                  action:"Left click. A second palm within 0.8 s is a double click."},
+  {id:"right_click", emoji:"🤏", name:"Pinch",       desc:"Thumb and index finger touch.",                           action:"Right click."},
+  {id:"scroll",      emoji:"✌️", name:"Scroll",      desc:"Index and middle fingers extended.",                      action:"Hand above the centre scrolls up, below scrolls down."},
+  {id:"drag",        emoji:"🤌", name:"Drag & Drop", desc:"Thumb and middle finger pinch, index finger up.",         action:"Hold and move to drag; release the pinch to drop."},
+  {id:"idle",        emoji:"✊", name:"Closed Fist", desc:"All fingers closed.",                                     action:"Idle. No mouse action."}
+];
+
+const PAGES = {
+  overview:{t:"Overview",d:"System status and key metrics at a glance."},
+  monitor:{t:"Live Monitor",d:"Webcam stream with hand landmarks and real-time readouts."},
+  gestures:{t:"Gesture Recognition",d:"The six supported hand gestures and what is detected right now."},
+  voice:{t:"Voice Control",d:"Offline Vosk recognition, microphone level and the 37 supported commands."},
+  analytics:{t:"Analytics",d:"Charts built from real telemetry and recorded activity."},
+  logs:{t:"System Logs",d:"Events reported by the dashboard and the engine process."},
+  devices:{t:"Camera & Audio Status",d:"Start-up stages and health of the camera, microphone and Vosk."},
+  config:{t:"System Configuration",d:"Active engine settings (read-only) and the environment variables that change them."},
+  about:{t:"About Project",d:"What this project is and how it is built."},
+  help:{t:"Help / Documentation",d:"First-time guidance and recovery steps."}
+};
+
+/* ===================================================================
+   State
+   =================================================================== */
+const $ = (id) => document.getElementById(id);
+const S = {
+  d:null, fails:0, authLost:false, view:"overview", busy:false, notice:null,
+  logCursor:0, lvlCursor:null, logs:[], logPaused:false, logAuto:true, logClear:0, logShown:-1, logSig:"",
+  H:{t:[],fps:[],cpu:[],ram:[],conf:[],lat:[]}, lastSample:0,
+  buckets:[], lastGA:null, voiceEvents:[], lastSeq:null, vhistRendered:-1,
+  wave:[], waveShift:0, waveAt:0, startedAt:null, feedOn:false, feedRetry:0
+};
+const ACTIVE = ["starting","running","stopping"];
+const engineOn = (d) => !!d && ACTIVE.includes(d.engine_state);
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString("en-GB");
+const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h? h+"h ":"") + (h||m ? m+"m ":"") + x+"s"; };
+const setText = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
+const num = (v, dp=0) => (typeof v === "number" && isFinite(v)) ? v.toFixed(dp) : "—";
+function logLocal(level, component, msg){ S.logs.push({id:-1, ts:Date.now()/1000, time:new Date().toLocaleTimeString("en-GB"), level, component, msg}); }
+
+/* ===================================================================
+   Status helpers
+   =================================================================== */
+function camState(d){
+  if(!engineOn(d)) return ["Off","mute"];
+  return ({initializing:["Initializing","warn"],connected:["Connected","ok"],processing:["Processing","ok"],
+           disconnected:["Disconnected","err"],error:["Error","err"],stopped:["Off","mute"]})[d.camera_status] || [d.camera_status||"—","mute"];
+}
+function micState(d){
+  if(!engineOn(d)) return ["Off","mute"];
+  return ({checking:["Checking","warn"],connected:["Connected","ok"],listening:["Listening","ok"],idle:["Idle","mute"],
+           unavailable:["Unavailable","err"],error:["Error","err"],stopped:["Off","mute"]})[d.mic_status] || [d.mic_status||"—","mute"];
+}
+function voskState(d){
+  if(!engineOn(d)) return ["Off","mute"];
+  if(d.vosk_status==="ready") return d.mic_status==="listening" ? ["Recognition active","ok"] : ["Engine ready","ok"];
+  return ({loading:["Model loading","warn"],loaded:["Model loaded","warn"],unavailable:["Not installed","err"],error:["Error","err"],stopped:["Off","mute"]})[d.vosk_status] || [d.vosk_status||"—","mute"];
+}
+function overall(d){
+  if(S.authLost) return {label:"Authentication Required",tone:"err",text:"Your session has ended. Log in again to continue."};
+  if(S.fails>=2) return {label:"Backend unreachable",tone:"err",text:"The dashboard cannot reach the Flask server. It will keep retrying."};
+  if(!d) return {label:"Checking…",tone:"warn",text:"Contacting the server."};
+  switch(d.engine_state){
+    case "starting": return {label:"Starting…",tone:"warn",text:"The engine process is loading the camera and voice components."};
+    case "stopping": return {label:"Stopping…",tone:"warn",text:"Releasing the mouse, camera and microphone."};
+    case "failed":   return {label:"Engine failed",tone:"err",text:"The engine process ended unexpectedly. See the guidance below and System Logs."};
+    case "running": {
+      const camBad = ["error","disconnected"].includes(d.camera_status);
+      const voiceBad = ["error","unavailable"].includes(d.vosk_status) || ["error","unavailable"].includes(d.mic_status);
+      if(camBad && voiceBad) return {label:"Camera & Voice Engine Error",tone:"err",text:"Neither hand tracking nor voice control is available."};
+      if(camBad) return {label:"Camera Disconnected",tone:"err",text:"Hand tracking is unavailable. Voice control is "+(voiceBad?"also unavailable.":"still running.")};
+      if(voiceBad) return {label:"Voice Engine Error",tone:"err",text:"Voice control is unavailable. Hand tracking is still running."};
+      if(d.camera_status==="initializing"||d.vosk_status==="loading"||d.mic_status==="checking") return {label:"Initializing…",tone:"warn",text:"Components are still starting up."};
+      return {label:"Running",tone:"ok",text:"Hand tracking and voice control are active."};
+    }
+    default: return d.exit_code!==null && d.exit_code!==undefined ? {label:"Stopped",tone:"mute",text:"The engine is not running. Press Start System to run it again."}
+                                                                  : {label:"Ready",tone:"mute",text:"The engine is not running. Press Start System to begin."};
+  }
+}
+function friendly(reason){
+  reason = reason || "";
+  let m;
+  if((m = reason.match(/No module named '([^']+)'/))) return "A required Python package is missing ("+m[1]+"). Run: pip install -r requirements.txt";
+  if(/solutions/.test(reason) && /mediapipe/i.test(reason)) return "The installed mediapipe version is not compatible. Install the pinned version: pip install mediapipe==0.10.14";
+  if(/console login|no terminal/i.test(reason)) return "The engine asked for a console login that cannot be answered in the background.";
+  if(/admin account/i.test(reason)) return "No admin account is configured. Run: python auth.py --set-admin";
+  if(/DISPLAY|display/i.test(reason)) return "The engine could not access the screen.";
+  return "The engine process ended unexpectedly. Open System Logs for details.";
+}
+function guidanceFor(d){
+  const g = [];
+  if(S.authLost) g.push({tone:"err",title:"Authentication required",text:"Your session has ended or was signed out. Redirecting to the login page…"});
+  if(S.fails>=2 && !S.authLost) g.push({tone:"err",title:"Backend connection lost",text:"The Flask server is not responding. Check that its window is still open, start it again if needed, then reload this page."});
+  if(S.notice) g.push(S.notice);
+  if(!d) return g;
+  if(d.engine_state==="failed") g.push({tone:"err",title:"The engine stopped unexpectedly",text:friendly(d.failure_reason),detail:d.failure_reason});
+  if(engineOn(d)){
+    if(["error","disconnected"].includes(d.camera_status))
+      g.push({tone:"err",title:"Camera unavailable",text:"Close other apps that use the webcam (Zoom, Teams, Camera), check Windows Settings → Privacy → Camera, then press Stop and Start. Voice control keeps working in the meantime.",detail:d.camera_error});
+    const ve = d.voice_error||"";
+    if(["error","unavailable"].includes(d.vosk_status)){
+      if(/not installed/i.test(ve)) g.push({tone:"err",title:"Vosk is not installed",text:"Run: pip install vosk, then Stop and Start the system.",detail:ve});
+      else if(/model/i.test(ve))    g.push({tone:"err",title:"Vosk model missing",text:"Download vosk-model-small-en-us-0.15, unzip it into the models folder, then Stop and Start the system. Hand gestures are not affected.",detail:ve});
+      else                          g.push({tone:"err",title:"Voice recognition engine error",text:"The speech engine could not start. Check System Logs and Camera & Audio Status.",detail:ve});
+    } else if(["error","unavailable"].includes(d.mic_status)){
+      g.push({tone:"err",title:"Microphone unavailable",text:/PyAudio/i.test(ve)?"PyAudio is not installed. Run: pip install PyAudio, then Stop and Start.":"Connect a microphone, allow it in Windows Settings → Privacy → Microphone, close apps that may be using it, then Stop and Start. Hand gestures are not affected.",detail:ve});
+    }
+    if(Array.isArray(d.voice_unreachable) && d.voice_unreachable.length)
+      g.push({tone:"warn",title:"Some phrases cannot be recognised",text:"These phrases contain words that the Vosk model does not know: "+d.voice_unreachable.join(", ")+". The other phrases work normally."});
+  }
+  return g;
+}
+
+/* ===================================================================
+   Navigation
+   =================================================================== */
+function showView(v){
+  if(!PAGES[v]) v = "overview";
+  S.view = v;
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("hidden", s.id !== "view-"+v));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("active", a.dataset.view === v));
+  $("pageTitle").textContent = PAGES[v].t; $("pageDesc").textContent = PAGES[v].d;
+  document.title = PAGES[v].t + " · AI Virtual Mouse";
+  const slot = {overview:"slot-overview",monitor:"slot-monitor"}[v];
+  const feed = $("feed");
+  if(slot){ $(slot).appendChild(feed); feed.style.display = ""; } else { feed.style.display = "none"; document.body.appendChild(feed); }
+  if(v==="logs") renderLogs(true);
+  if(v==="analytics") requestAnimationFrame(drawCharts);
+  if(v==="voice") requestAnimationFrame(()=>{ sizeWave(); });
+  render();
+}
+document.querySelectorAll("#nav a").forEach(a => a.addEventListener("click", () => { location.hash = a.dataset.view; }));
+window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
+
+function setCollapsed(c){ $("app").classList.toggle("collapsed", c); try{ localStorage.setItem("vm_sidebar", c?"1":"0"); }catch(e){} }
+$("collapseBtn").addEventListener("click", () => setCollapsed(!$("app").classList.contains("collapsed")));
+try{ if(localStorage.getItem("vm_sidebar")==="1") setCollapsed(true); }catch(e){}
+
+/* ===================================================================
+   Static content: metric cards, gestures, voice reference
+   =================================================================== */
+const METRICS = [
+  ["m-sys","System status","state"],["m-cam","Camera","state"],["m-voice","Voice engine","state"],
+  ["m-fps","FPS",""],["m-cpu","CPU usage",""],["m-ram","RAM usage",""],["m-conf","Recognition confidence",""],
+  ["m-lat","Processing latency",""],["m-gest","Current gesture","text"],["m-vcmd","Current voice command","text"]
+];
+$("metrics").innerHTML = METRICS.map(([id,k,c]) => `<div class="metric" id="${id}"><div class="k">${k}</div><div class="v ${c}">—</div><div class="s"></div></div>`).join("");
+function metric(id, value, sub, tone, unit){
+  const el = $(id); if(!el) return;
+  const v = el.querySelector(".v"), s = el.querySelector(".s");
+  v.innerHTML = ""; v.append(String(value)); v.classList.toggle("long", String(value).length > 14); if(unit){ const u = document.createElement("small"); u.textContent = unit; v.append(u); }
+  setText(s, sub||""); el.className = "metric" + (tone ? " t-"+tone : "");
+}
+
+$("gest").innerHTML = GESTURES.map(g => `<div class="gcard" id="gc-${g.id}"><div class="em">${g.emoji}</div><div><h3>${g.name}<code>${g.id}</code></h3><p>${g.desc}</p><div class="act">${g.action}</div></div></div>`).join("");
+
+(function buildVoiceRef(){
+  let total = 0;
+  $("vcRef").innerHTML = VOICE_REF.map(cat => {
+    total += cat.items.length;
+    return `<details class="cat" open data-cat><summary>${cat.cat}<span>${cat.items.length}</span></summary><div class="cmds">` +
+      cat.items.map(it => `<div class="cmd" id="cmd-${it.key}" data-search="${(it.label+" "+it.phrases.join(" ")).toLowerCase()}"><b>${it.label}</b><span>${it.phrases.map(p=>"“"+p+"”").join(" · ")}</span></div>`).join("") + `</div></details>`;
+  }).join("");
+  $("vc-total").textContent = total + " commands";
+})();
+$("vcSearch").addEventListener("input", () => {
+  const q = $("vcSearch").value.trim().toLowerCase(); let any = false;
+  document.querySelectorAll(".cmd").forEach(c => { const hit = !q || c.dataset.search.includes(q); c.classList.toggle("hidden", !hit); any = any || hit; });
+  document.querySelectorAll("[data-cat]").forEach(d => { const vis = d.querySelectorAll(".cmd:not(.hidden)").length; d.classList.toggle("hidden", !vis); if(q) d.open = true; });
+  $("vcNone").classList.toggle("hidden", any);
+});
+
+/* ===================================================================
+   Controls
+   =================================================================== */
+async function control(action){
+  if(S.busy) return; S.busy = true; S.notice = null; render();
+  logLocal("INFO","UI", action==="start" ? "Start requested." : "Stop requested.");
+  try{
+    const r = await fetch("/api/"+action, {method:"POST", cache:"no-store"});
+    if(r.status===401){ onAuthLost(); return; }
+    const j = await r.json();
+    if(!j.success){
+      const reason = j.reason || "The request was refused.";
+      S.notice = {tone: action==="start" && j.engine_state==="failed" ? "err" : "warn",
+                  title: action==="start" ? "The engine could not be started" : "The engine could not be stopped",
+                  text: action==="start" && j.engine_state==="failed" ? friendly(reason) : reason, detail: reason};
+      logLocal("WARNING","UI", action+" refused: "+reason);
+    }
+  }catch(e){
+    S.notice = {tone:"err",title:"Backend unreachable",text:"The request could not be sent. Check that the Flask server is running."};
+    logLocal("ERROR","UI","Request failed: "+e);
+  }finally{ S.busy = false; await poll(true); }
+}
+$("startBtn").addEventListener("click", () => control("start"));
+$("stopBtn").addEventListener("click", () => control("stop"));
+$("logoutBtn").addEventListener("click", async () => {
+  try{ await fetch("/logout", {method:"POST", redirect:"manual"}); }catch(e){}
+  location.href = "/login";
+});
+
+function onAuthLost(){ if(S.authLost) return; S.authLost = true; logLocal("ERROR","UI","Session ended; login required."); render(); setTimeout(()=>{ location.href="/login"; }, 2000); }
+
+/* ===================================================================
+   Video element
+   =================================================================== */
+const feedImg = $("feedImg");
+feedImg.addEventListener("error", () => {
+  if(S.feedOn && engineOn(S.d)){ S.feedOn=false; feedImg.removeAttribute("src"); feedImg.classList.add("hidden"); S.feedRetry = Date.now()+1500; }
+});
+function updateFeed(d){
+  const msg = $("feedMsg"), ovl = $("feedOvl");
+  const cam = d ? d.camera_status : null;
+  const show = engineOn(d) && cam === "processing";
+  if(show){
+    if(!S.feedOn && Date.now() >= S.feedRetry){ feedImg.src = "/video_feed?t="+Date.now(); S.feedOn = true; }
+  } else if(S.feedOn){ S.feedOn = false; feedImg.removeAttribute("src"); }
+  const imgVisible = show && S.feedOn;
+  feedImg.classList.toggle("hidden", !imgVisible);
+  ovl.classList.toggle("hidden", !imgVisible);
+  let html = "", cls = "";
+  if(S.authLost){ html = "<b>Authentication required</b>Your session ended."; cls="err"; }
+  else if(S.fails>=2){ html = "<b>Backend unreachable</b>The video stream will resume when the server responds."; cls="err"; }
+  else if(!d){ html = '<div class="spin"></div>Contacting the server…'; }
+  else if(!engineOn(d)){ html = d.engine_state==="failed" ? "<b>Engine stopped</b>The camera is off because the engine failed. See the guidance above." : "<b>Camera off</b>Press Start System to begin tracking."; if(d.engine_state==="failed") cls="err"; }
+  else if(cam==="initializing"||cam==="connected"||(show&&!imgVisible)){ html = '<div class="spin"></div><b>'+(cam==="initializing"?"Initializing camera…":"Waiting for the first frame…")+'</b>'; }
+  else if(cam==="disconnected"){ html = "<b>Camera disconnected</b>Frames stopped arriving. Waiting for the camera…"; cls="err"; }
+  else if(cam==="error"){ html = "<b>Camera error</b>The camera could not be used. See Camera &amp; Audio Status."; cls="err"; }
+  msg.className = "msg " + cls; msg.innerHTML = html; msg.classList.toggle("hidden", imgVisible);
+  if(imgVisible){
+    $("ovG").textContent = d.hand_detected ? (d.gesture||"idle").replace("_"," ").toUpperCase() + (d.dragging?" · DRAG":"") : "NO HAND";
+    $("ovC").textContent = d.hand_detected ? Math.round((d.confidence||0)*100)+"%" : "—";
+    $("ovF").textContent = num(d.fps,0)+" FPS";
+  }
+}
+
+/* ===================================================================
+   Rendering
+   =================================================================== */
+function chip(id, label, [txt,tone]){ const el = $(id); el.className = "chip t-"+tone; setText(el.querySelector(".v"), txt); }
+function kv(id, rows){
+  const el = $(id); const sig = JSON.stringify(rows); if(el.__sig === sig) return; el.__sig = sig;
+  el.innerHTML = ""; rows.forEach(([k,v,t]) => { const a = document.createElement("dt"); a.textContent = k; const b = document.createElement("dd"); b.textContent = v; if(t) b.className = "t-"+t; el.append(a,b); });
+}
+
+function render(){
+  const d = S.d, on = engineOn(d), ov = overall(d);
+
+  // header
+  chip("chip-sys","System",[ov.label, ov.tone]);
+  chip("chip-cam","Camera",d?camState(d):["Checking…","warn"]);
+  chip("chip-mic","Mic",d?micState(d):["Checking…","warn"]);
+  chip("chip-vosk","Vosk",d?voskState(d):["Checking…","warn"]);
+  const st = d ? d.engine_state : null;
+  $("startBtn").disabled = S.busy || S.authLost || !d || ACTIVE.includes(st);
+  $("stopBtn").disabled  = S.busy || S.authLost || !d || !["starting","running"].includes(st);
+  $("startBtn").textContent = st==="starting" ? "Starting…" : "Start System";
+  $("stopBtn").textContent = st==="stopping" ? "Stopping…" : "Stop System";
+  if(d && d.session_user){ setText($("userName"), d.session_user); setText($("avatar"), d.session_user.slice(0,1)); }
+
+  // guidance
+  const guide = guidanceFor(d), gsig = JSON.stringify(guide);
+  if($("guide").__sig !== gsig){
+    $("guide").__sig = gsig; $("guide").innerHTML = "";
+    guide.forEach(g => { const e = document.createElement("div"); e.className = "g t-"+g.tone; const b = document.createElement("b"); b.textContent = g.title; const p = document.createElement("p"); p.textContent = g.text; e.append(b,p);
+      if(g.detail){ const t = document.createElement("details"); t.className="tech"; const s = document.createElement("summary"); s.textContent="Technical details"; const c = document.createElement("code"); c.textContent = g.detail; t.append(s,c); e.append(t); }
+      $("guide").append(e); });
+  }
+
+  updateFeed(d);
+  if(S.view==="overview") renderOverview(d, on, ov);
+  if(S.view==="monitor") renderMonitor(d, on);
+  if(S.view==="gestures") renderGestures(d, on);
+  if(S.view==="voice") renderVoice(d, on);
+  if(S.view==="devices") renderDevices(d, on);
+  if(S.view==="config") renderConfig(d);
+}
+
+function renderOverview(d, on, ov){
+  $("banner").className = "banner t-"+ov.tone; setText($("bannerT"), ov.label); setText($("bannerP"), ov.text);
+  const run = on && d.engine_state!=="stopping";
+  const cam = d?camState(d):["—","mute"], vos = d?voskState(d):["—","mute"];
+  metric("m-sys", ov.label, d && on ? "Process running · uptime "+fmtDur(d.uptime) : (d ? "Engine process not running" : ""), ov.tone==="mute"?"":ov.tone);
+  metric("m-cam", cam[0], d && on ? (d.hand_detected ? "Hand detected" : (d.camera_status==="processing"?"No hand in view":"")) : "", cam[1]==="mute"?"":cam[1]);
+  metric("m-voice", vos[0], d && on ? (d.voice_mode ? "Mode: "+d.voice_mode : "") : "", vos[1]==="mute"?"":vos[1]);
+  const live = run && d.camera_status==="processing";
+  metric("m-fps", live ? num(d.fps,0) : "—", live ? "frames per second" : "");
+  metric("m-cpu", d ? num(d.cpu_percent,0) : "—", "whole system", "", d?"%":"");
+  metric("m-ram", d ? num(d.ram_percent,0) : "—", "whole system", "", d?"%":"");
+  metric("m-conf", live && d.hand_detected ? Math.round((d.confidence||0)*100) : "—", live ? (d.hand_detected?"gesture classifier":"no hand in view") : "", "", live && d.hand_detected ? "%":"");
+  metric("m-lat", live ? num(d.latency_ms,0) : "—", live ? "frame loop · inference "+num(d.latency_inference_ms,0)+" ms" : "", "", live?"ms":"");
+  metric("m-gest", live && d.hand_detected ? (d.gesture||"idle").replace("_"," ").toUpperCase() : (live?"NO HAND":"IDLE"), d && d.dragging ? "Dragging" : "");
+  metric("m-vcmd", run && d.voice && d.voice!=="—" ? "“"+d.voice+"”" : "—", run && d.voice_command ? d.voice_command+(d.voice_ok===false?" · failed":" · done") : "");
+  setText($("ov-engine"), d ? d.gesture_engine : "—");
+  setText($("sess-dur"), on ? "running "+fmtDur(d.uptime) : "—");
+  kv("sessKv", [
+    ["Gesture actions", on ? String(d.gesture_actions) : "—"], ["Voice commands run", on ? String(d.voice_actions) : "—"],
+    ["Successful actions", on ? String(d.actions_ok) : "—", on && d.actions_ok? "ok":""], ["Failed actions", on ? String(d.actions_failed) : "—", on && d.actions_failed ? "err":""],
+    ["Session duration", on ? fmtDur(d.uptime) : "—"]
+  ]);
+}
+
+function renderMonitor(d, on){
+  const live = on && d.camera_status==="processing";
+  setText($("mon-engine"), d ? d.gesture_engine : "—");
+  const cam = d?camState(d):["—","mute"];
+  kv("monKv", [
+    ["Camera", cam[0], cam[1]==="mute"?"":cam[1]],
+    ["Hand", live ? (d.hand_detected ? "detected":"not in view") : "—"],
+    ["Gesture", live && d.hand_detected ? (d.gesture||"idle").replace("_"," ").toUpperCase() : (live?"—":"IDLE")],
+    ["Confidence", live && d.hand_detected ? Math.round((d.confidence||0)*100)+" %" : "—"],
+    ["FPS", live ? num(d.fps,1) : "—"],
+    ["Frame latency", live ? num(d.latency_ms,0)+" ms" : "—"],
+    ["Inference", live ? num(d.latency_inference_ms,1)+" ms" : "—"],
+    ["Capture wait", live ? num(d.latency_capture_ms,1)+" ms" : "—"],
+    ["Cursor X", d ? String(d.cursor_x||0) : "0"], ["Cursor Y", d ? String(d.cursor_y||0) : "0"],
+    ["Dragging", live ? (d.dragging?"yes":"no") : "—"]
+  ]);
+  setText($("cursorTag"), "X "+(d?d.cursor_x||0:0)+" · Y "+(d?d.cursor_y||0:0));
+  const c = d && d.config || {}; const sw = c.screen_w, sh = c.screen_h;
+  if(sw && sh){
+    $("screenmap").style.aspectRatio = sw+"/"+sh;
+    $("cursorDot").style.left = Math.min(100,Math.max(0,(d.cursor_x||0)/sw*100))+"%"; $("cursorDot").style.top = Math.min(100,Math.max(0,(d.cursor_y||0)/sh*100))+"%";
+    setText($("screenNote"), "Screen "+sw+" × "+sh+" px");
+  }
+}
+
+function renderGestures(d, on){
+  const live = on && d.camera_status==="processing";
+  const has = live && d.hand_detected;
+  const cur = has ? (d.gesture||"idle") : null;
+  GESTURES.forEach(g => $("gc-"+g.id).classList.toggle("live", cur===g.id));
+  const known = GESTURES.find(g => g.id===cur);
+  setText($("g-now"), has ? (known ? known.name : (d.gesture||"").replace("_"," ")) : (live ? "No hand detected" : "—"));
+  const conf = has ? Math.round((d.confidence||0)*100) : null;
+  setText($("g-conf"), conf===null ? "—" : conf+" %"); $("g-confbar").style.width = (conf||0)+"%";
+  setText($("g-engine"), d ? d.gesture_engine : "—");
+}
+
+function renderVoice(d, on){
+  const vos = d?voskState(d):["—","mute"], mic = d?micState(d):["—","mute"];
+  setText($("v-state"), on ? mic[0] : "Off");
+  kv("voiceKv", [
+    ["Microphone", mic[0], mic[1]==="mute"?"":mic[1]], ["Device", on && d.mic_device ? d.mic_device : "—"],
+    ["Vosk engine", vos[0], vos[1]==="mute"?"":vos[1]],
+    ["Model", on ? ({loading:"loading…",loaded:"loaded",ready:"loaded",error:"error",unavailable:"not installed"})[d.vosk_status]||"—" : "—"],
+    ["Recognition mode", on && d.voice_mode ? d.voice_mode : "—"],
+    ["Last latency", on && d.voice_ok!==null && d.voice_command ? num(d.voice_latency_ms,0)+" ms (speech end → action)" : "—"]
+  ]);
+  const un = $("unreach"); const u = on && d && Array.isArray(d.voice_unreachable) ? d.voice_unreachable : [];
+  un.classList.toggle("hidden", !u.length); if(u.length) setText(un, "Not recognisable by this model: "+u.join(", "));
+  const hearing = on && d.vosk_status==="ready" && d.voice_partial ? "Hearing: "+d.voice_partial : "";
+  if(hearing){ $("hearing").innerHTML = ""; const b = document.createElement("span"); b.textContent="Hearing: "; const s = document.createElement("b"); s.textContent = d.voice_partial; $("hearing").append(b,s); }
+  else setText($("hearing"), on ? (mic[1]==="err" ? "" : (d.vosk_status==="ready" ? "Waiting for a command…" : "")) : "");
+  // last recognised
+  const has = on && d.voice && d.voice!=="—";
+  setText($("lc-text"), has ? "“"+d.voice+"”" : "—");
+  const pill = $("lc-pill");
+  if(has){
+    if(d.voice_command){ pill.className = "pill "+(d.voice_ok?"ok":"err"); pill.textContent = d.voice_command+" · "+(d.voice_ok?"executed":"failed"); }
+    else { pill.className = "pill mute"; pill.textContent = "not a command"; }
+  } else { pill.className = "pill mute"; pill.textContent = "—"; }
+  setText($("lc-lat"), has && d.voice_command ? num(d.voice_latency_ms,0)+" ms after speech end" : "—");
+  // highlight latest command
+  document.querySelectorAll(".cmd.live").forEach(c => { if(c.id !== "cmd-"+(on?d.voice_command:"")) c.classList.remove("live"); });
+  if(on && d.voice_command){ const c = $("cmd-"+d.voice_command); if(c) c.classList.add("live"); }
+  renderVHist();
+}
+function renderVHist(){
+  if(S.vhistRendered === S.voiceEvents.length) return; S.vhistRendered = S.voiceEvents.length;
+  const ul = $("vhist"); ul.innerHTML = "";
+  S.voiceEvents.slice(-30).reverse().forEach(e => {
+    const li = document.createElement("li"); const t = document.createElement("span"); t.className="t"; t.textContent = fmtTime(e.t);
+    const x = document.createElement("span"); x.className="x"; x.textContent = "“"+e.text+"”"; const p = document.createElement("span");
+    p.className = "pill "+(e.command ? (e.ok?"ok":"err") : "mute"); p.textContent = e.command ? e.command : "not a command"; li.append(t,x,p); ul.append(li);
+  });
+  $("vhistEmpty").classList.toggle("hidden", S.voiceEvents.length>0);
+}
+
+function renderDevices(d, on){
+  const cam = d?camState(d):["—","mute"], mic = d?micState(d):["—","mute"], vos = d?voskState(d):["—","mute"];
+  setText($("dv-cam"), cam[0]); setText($("dv-mic"), mic[0]); setText($("dv-vosk"), vos[0]);
+  const alive = d && d.process_alive;
+  const step = (label, ok, bad, detail) => ({label, tone: !on ? "mute" : bad ? "err" : ok ? "ok" : "warn", r: !on ? "—" : bad ? "failed" : ok ? "done" : "waiting…", detail});
+  const cs = d && d.camera_status, vs = d && d.vosk_status, ms = d && d.mic_status;
+  const steps = [
+    step("Engine process started", alive && d.engine_state!=="starting" || (alive && cs!=="initializing"), d && d.engine_state==="failed"),
+    step("Camera initialized", ["connected","processing"].includes(cs), ["error","disconnected"].includes(cs)),
+    step("Hand tracking ready (frames flowing)", cs==="processing", ["error","disconnected"].includes(cs)),
+    step("Vosk model loaded", ["loaded","ready"].includes(vs), ["error","unavailable"].includes(vs)),
+    step("Microphone initialized", ["connected","listening"].includes(ms), ["error","unavailable"].includes(ms)),
+    step("Voice recognition ready", vs==="ready" && ["connected","listening"].includes(ms), ["error","unavailable"].includes(vs) || ["error","unavailable"].includes(ms))
+  ];
+  const sig = JSON.stringify(steps); if($("steps").__sig !== sig){ $("steps").__sig = sig; $("steps").innerHTML = steps.map(s => `<li class="t-${s.tone}"><span class="m">${s.tone==="ok"?"✓":s.tone==="err"?"✕":"·"}</span><span class="l">${s.label}</span><span class="r">${s.r}</span></li>`).join(""); }
+  kv("camKv", [["Status", cam[0], cam[1]==="mute"?"":cam[1]], ["Hand in view", on && cs==="processing" ? (d.hand_detected?"yes":"no") : "—"],
+    ["Frame rate", on && cs==="processing" ? num(d.fps,1)+" FPS" : "—"], ["Camera index", d && d.config && d.config.camera_index!==undefined ? String(d.config.camera_index) : "—"],
+    ["Backend", d && d.config && d.config.camera_backend ? d.config.camera_backend : "—"]]);
+  kv("micKv", [["Status", mic[0], mic[1]==="mute"?"":mic[1]], ["Device", on && d.mic_device ? d.mic_device : "—"], ["Level", on && ["connected","listening"].includes(ms) ? Math.round((d.mic_level||0)*100)+" %" : "—"],
+    ["Selected index", d && d.config && d.config.mic_index!==undefined ? String(d.config.mic_index) : "—"]]);
+  kv("voskKv", [["Status", vos[0], vos[1]==="mute"?"":vos[1]], ["Model", d && d.config && d.config.vosk_model ? d.config.vosk_model : "—"],
+    ["Model folder found", d && d.config && "vosk_model_found" in d.config ? (d.config.vosk_model_found?"yes":"no") : "—", d && d.config && d.config.vosk_model_found===false ? "err":""],
+    ["Mode", on && d.voice_mode ? d.voice_mode : "—"], ["Minimum confidence", d && d.config && d.config.voice_min_confidence!==undefined ? String(d.config.voice_min_confidence) : "—"]]);
+}
+
+function renderConfig(d){
+  const c = d && d.config && Object.keys(d.config).length ? d.config : null;
+  $("cfgEmpty").classList.toggle("hidden", !!c); $("cfgTbl").classList.toggle("hidden", !c);
+  if(c){
+    const fmt = (v) => Array.isArray(v) ? v.map(x => typeof x==="number" ? +x.toFixed(2) : x).join(", ") : (v && typeof v==="object") ? Object.entries(v).map(([k,x]) => k+": "+x).join(", ") : String(v);
+    const rows = Object.entries(c).map(([k,v]) => `<tr><td>${k.replace(/_/g," ")}</td><td></td></tr>`).join("");
+    const sig = JSON.stringify(c); if($("cfgTbl").__sig !== sig){ $("cfgTbl").__sig = sig; $("cfgTbl").innerHTML = rows; [...$("cfgTbl").rows].forEach((r,i) => { r.cells[1].textContent = fmt(Object.values(c)[i]); }); }
+  }
+  const raw = d ? JSON.stringify({...d, logs:"(omitted)", mic_levels:"(omitted)"}, null, 2) : "—";
+  if($("rawTel").__t !== raw){ $("rawTel").__t = raw; $("rawTel").textContent = raw; }
+}
+
+/* ===================================================================
+   Logs
+   =================================================================== */
+function logVisible(){
+  const lv = $("logLevel").value, q = $("logSearch").value.trim().toLowerCase();
+  return S.logs.slice(S.logClear).filter(e => (!lv || e.level===lv) && (!q || (e.msg+" "+e.component).toLowerCase().includes(q)));
+}
+function renderLogs(force){
+  if(S.view!=="logs") return;
+  if(S.logPaused && !force) return;
+  const list = logVisible(), sig = list.length+"|"+(list.length?list[list.length-1].id+list[list.length-1].msg:"")+"|"+S.logClear;
+  if(sig === S.logSig && !force) return; S.logSig = sig;
+  const con = $("console"); const frag = document.createDocumentFragment();
+  if(!list.length){ const r = document.createElement("div"); r.className="logline wait"; r.textContent = "--:--:-- Waiting for process..."; frag.append(r); }
+  list.slice(-600).forEach(e => { const r = document.createElement("div"); r.className="logline";
+    const a = document.createElement("span"); a.className="tm"; a.textContent=e.time; const b = document.createElement("span"); b.className="lv lv-"+e.level; b.textContent=e.level;
+    const c = document.createElement("span"); c.className="cp"; c.textContent=e.component; const m = document.createElement("span"); m.textContent=e.msg; r.append(a,b,c,m); frag.append(r); });
+  con.innerHTML = ""; con.append(frag);
+  if(S.logAuto) con.scrollTop = con.scrollHeight;
+  setText($("logCount"), list.length+" shown");
+}
+$("logPause").addEventListener("click", () => { S.logPaused = !S.logPaused; $("logPause").textContent = S.logPaused ? "Resume" : "Pause"; $("logPause").classList.toggle("on", S.logPaused); if(!S.logPaused) renderLogs(true); });
+$("logScroll").addEventListener("click", () => { S.logAuto = !S.logAuto; $("logScroll").textContent = "Auto-scroll: "+(S.logAuto?"on":"off"); $("logScroll").classList.toggle("on", S.logAuto); if(S.logAuto) $("console").scrollTop = $("console").scrollHeight; });
+$("logClear").addEventListener("click", () => { S.logClear = S.logs.length; renderLogs(true); });
+$("logSearch").addEventListener("input", () => renderLogs(true));
+$("logLevel").addEventListener("change", () => renderLogs(true));
+
+/* ===================================================================
+   Waveform (real microphone level samples, ~10 per second)
+   =================================================================== */
+const wave = $("wave"); let waveCtx = null, waveW = 0, waveH = 0;
+function sizeWave(){ const r = wave.getBoundingClientRect(); if(!r.width) return; const dpr = window.devicePixelRatio||1; wave.width = r.width*dpr; wave.height = r.height*dpr; waveCtx = wave.getContext("2d"); waveCtx.setTransform(dpr,0,0,dpr,0,0); waveW = r.width; waveH = r.height; }
+function drawWave(ts){
+  requestAnimationFrame(drawWave);
+  if(S.view!=="voice") return; if(!waveCtx) sizeWave(); if(!waveCtx) return;
+  const d = S.d, g = waveCtx; g.clearRect(0,0,waveW,waveH);
+  const step = 6, n = Math.floor(waveW/step), mid = waveH/2;
+  const mic = d ? d.mic_status : null;
+  const live = engineOn(d) && ["connected","listening"].includes(mic) && d.vosk_status==="ready";
+  g.strokeStyle = "#2a2a36"; g.beginPath(); g.moveTo(0,mid); g.lineTo(waveW,mid); g.stroke();
+  g.font = "13px "+getComputedStyle(document.body).fontFamily; g.textAlign = "center"; g.textBaseline = "middle";
+  if(!live){
+    g.fillStyle = "#71717a";
+    let m = "Idle — start the system to listen";
+    if(S.authLost) m = "Authentication required"; else if(S.fails>=2) m = "Backend unreachable";
+    else if(engineOn(d) && ["error","unavailable"].includes(mic)) { m = mic==="unavailable" ? "Microphone not available" : "Microphone error"; g.fillStyle = "#d4655c"; }
+    else if(engineOn(d) && ["error","unavailable"].includes(d.vosk_status)) { m = "Voice engine error — microphone not in use"; g.fillStyle = "#d4655c"; }
+    else if(engineOn(d)) m = "Starting the microphone…";
+    g.fillText(m, waveW/2, mid); return;
+  }
+  const el = Math.min(1, (performance.now()-S.waveAt)/450), shift = S.waveShift*(1-el)*step;
+  const bars = S.wave.slice(-(n+2));
+  for(let i=0;i<bars.length;i++){
+    const v = bars[i]; const x = waveW - (bars.length-i)*step + shift; const hgt = Math.max(1.5, Math.min(1,Math.sqrt(v))*(waveH-16));
+    g.fillStyle = v > 0.12 ? "#8b5cf6" : "#8d909c"; g.globalAlpha = v > 0.12 ? 1 : 0.7; g.fillRect(x, mid-hgt/2, 3.5, hgt);
+  }
+  g.globalAlpha = 1;
+}
+requestAnimationFrame(drawWave);
+window.addEventListener("resize", () => { sizeWave(); drawCharts(); });
+
+/* ===================================================================
+   Analytics (inline canvas charts, no external library)
+   =================================================================== */
+const COL = {violet:"#8b5cf6", silver:"#c4c7d0", ok:"#5fb58a", warn:"#d9a441", err:"#d4655c", grid:"#2a2a36", text:"#a1a1aa", faint:"#71717a"};
+const CHARTS = [
+  {id:"c-gest",  title:"Gesture activity timeline",  type:"line"},
+  {id:"c-vcmd",  title:"Voice command activity",     type:"bar"},
+  {id:"c-mix",   title:"Gesture vs voice usage",     type:"donut"},
+  {id:"c-res",   title:"Action success vs failure",  type:"donut"},
+  {id:"c-fps",   title:"FPS monitoring",             type:"line"},
+  {id:"c-sys",   title:"CPU and RAM monitoring",     type:"line"},
+  {id:"c-conf",  title:"Gesture confidence",         type:"line"},
+  {id:"c-lat",   title:"Command latency",            type:"line"}
+];
+$("charts").innerHTML = CHARTS.map(c => `<div class="card"><header><h2>${c.title}</h2><span class="tag" id="${c.id}-tag"></span></header>` +
+  (c.type==="donut" ? `<div class="donut-wrap" id="${c.id}-w"><canvas id="${c.id}"></canvas><div class="legend" id="${c.id}-l" style="flex-direction:column;padding:0"></div><div class="empty hidden" id="${c.id}-e">No historical data available. Analytics will appear after system activity is recorded.</div></div>`
+    : `<div class="chart"><canvas id="${c.id}"></canvas><div class="empty hidden" id="${c.id}-e">No historical data available. Analytics will appear after system activity is recorded.</div></div><div class="legend" id="${c.id}-l"></div>`) + `</div>`).join("");
+
+function setupCanvas(cv){ const r = cv.getBoundingClientRect(); const dpr = window.devicePixelRatio||1; const w = Math.max(10,r.width), h = Math.max(10,r.height);
+  if(cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); g.font = "11px "+getComputedStyle(document.body).fontFamily; return {g,w,h}; }
+function niceMax(v){ if(!(v>0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
+
+function drawLine(cv, cfg){
+  cv.__cfg = cfg; const {g,w,h} = setupCanvas(cv); const pad = {l:46,r:12,t:12,b:24};
+  const xs = cfg.t, n = xs.length; if(!n) return;
+  const all = cfg.series.flatMap(s => s.data.filter(v => v!==null && v!==undefined)); if(!all.length) return;
+  const ymax = cfg.yMax || niceMax(Math.max(...all)*1.1), ymin = 0, t0 = xs[0], t1 = xs[n-1];
+  const X = (t) => pad.l + (t1===t0 ? (w-pad.l-pad.r)/2 : (t-t0)/(t1-t0)*(w-pad.l-pad.r)), Y = (v) => pad.t + (1-(v-ymin)/(ymax-ymin))*(h-pad.t-pad.b);
+  g.strokeStyle = COL.grid; g.fillStyle = COL.text; g.textAlign = "right"; g.textBaseline = "middle"; g.lineWidth = 1;
+  for(let i=0;i<=4;i++){ const v = ymin+(ymax-ymin)*i/4, y = Math.round(Y(v))+.5; g.beginPath(); g.moveTo(pad.l,y); g.lineTo(w-pad.r,y); g.stroke(); g.fillText((ymax<10?v.toFixed(1):Math.round(v))+(cfg.unit||""), pad.l-6, y); }
+  g.textAlign = "center"; g.textBaseline = "top"; [0, .5, 1].forEach(f => { const t = t0+(t1-t0)*f; g.fillText(fmtTime(t), Math.min(w-pad.r-24, Math.max(pad.l+24, X(t))), h-pad.b+7); });
+  cfg.series.forEach(s => {
+    g.strokeStyle = s.color; g.lineWidth = 1.8; g.lineJoin = "round"; g.beginPath(); let pen = false, last = null;
+    s.data.forEach((v,i) => { if(v===null||v===undefined){ pen=false; return; } const x = X(xs[i]), y = Y(v); if(!pen){ g.moveTo(x,y); pen=true; } else g.lineTo(x,y); last = [x,y]; });
+    if(!cfg.points) g.stroke();
+    if(s.fill){ g.save(); g.globalAlpha = .14; g.fillStyle = s.color; let started=false, lx=0; g.beginPath();
+      s.data.forEach((v,i) => { if(v===null||v===undefined){ if(started){ g.lineTo(lx,Y(0)); g.closePath(); g.fill(); g.beginPath(); started=false; } return; } const x = X(xs[i]); if(!started){ g.moveTo(x,Y(0)); started=true; } g.lineTo(x,Y(v)); lx=x; });
+      if(started){ g.lineTo(lx,Y(0)); g.closePath(); g.fill(); } g.restore(); }
+    if(cfg.points){ g.fillStyle = s.color; s.data.forEach((v,i) => { if(v===null||v===undefined) return; g.beginPath(); g.arc(X(xs[i]),Y(v),3.2,0,7); g.fill(); }); }
+  });
+  if(cv.__hover!=null && cv.__hover<n){
+    const i = cv.__hover, x = X(xs[i]); g.strokeStyle = COL.faint; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x,pad.t); g.lineTo(x,h-pad.b); g.stroke(); g.setLineDash([]);
+    const lines = [fmtTime(xs[i])].concat(cfg.series.map(s => s.name+": "+(s.data[i]===null||s.data[i]===undefined ? "—" : (Math.round(s.data[i]*10)/10)+(cfg.unit||""))));
+    const bw = Math.max(...lines.map(l => g.measureText(l).width))+16, bh = lines.length*15+8; let bx = x+10; if(bx+bw > w-4) bx = x-bw-10;
+    g.fillStyle = "#22222d"; g.strokeStyle = "#383846"; g.fillRect(bx,pad.t,bw,bh); g.strokeRect(bx+.5,pad.t+.5,bw,bh);
+    g.fillStyle = "#f5f5f7"; g.textAlign = "left"; g.textBaseline = "top"; lines.forEach((l,k) => g.fillText(l,bx+8,pad.t+5+k*15));
+  }
+}
+function bindHover(cv){ if(cv.__bound) return; cv.__bound = true;
+  cv.addEventListener("mousemove", (ev) => { const c = cv.__cfg; if(!c || !c.t) return; const r = cv.getBoundingClientRect(), x = ev.clientX-r.left; const t0=c.t[0], t1=c.t[c.t.length-1]; const f = (x-46)/(r.width-58); const t = t0+(t1-t0)*Math.min(1,Math.max(0,f)); let bi=0, bd=Infinity; c.t.forEach((v,i)=>{ const dd=Math.abs(v-t); if(dd<bd){bd=dd;bi=i;} }); if(cv.__hover!==bi){ cv.__hover=bi; drawLine(cv,c); } });
+  cv.addEventListener("mouseleave", () => { cv.__hover = null; if(cv.__cfg) drawLine(cv,cv.__cfg); }); }
+
+function drawBars(cv, cfg){
+  cv.__bcfg = cfg; const {g,w,h} = setupCanvas(cv); const n = cfg.labels.length; if(!n) return;
+  const lw = 118, rh = Math.min(26, (h-8)/n), max = niceMax(Math.max(...cfg.values));
+  g.textBaseline = "middle"; cfg.labels.forEach((l,i) => { const y = 6 + i*rh + rh/2, bw = Math.max(2,(w-lw-44)*cfg.values[i]/max);
+    g.fillStyle = COL.text; g.textAlign = "right"; g.fillText(l.length>18 ? l.slice(0,17)+"…" : l, lw-8, y);
+    g.fillStyle = cv.__hb===i ? "#a78bfa" : COL.violet; g.fillRect(lw, y-rh*.32, bw, rh*.64);
+    g.fillStyle = COL.silver; g.textAlign = "left"; g.fillText(String(cfg.values[i]), lw+bw+6, y); });
+  if(cv.__hb!=null && cfg.labels[cv.__hb]){ const i = cv.__hb, txt = cfg.labels[i]+": "+cfg.values[i]+" run"+(cfg.values[i]===1?"":"s"); const bw = g.measureText(txt).width+16; g.fillStyle="#22222d"; g.strokeStyle="#383846"; g.fillRect(w-bw-6,4,bw,22); g.strokeRect(w-bw-5.5,4.5,bw,22); g.fillStyle="#f5f5f7"; g.textAlign="left"; g.fillText(txt,w-bw+2,15); }
+  if(!cv.__bb){ cv.__bb = true; cv.addEventListener("mousemove", ev => { const c = cv.__bcfg; if(!c) return; const r = cv.getBoundingClientRect(); const rh2 = Math.min(26,(r.height-8)/c.labels.length); const i = Math.floor((ev.clientY-r.top-6)/rh2); const nb = (i>=0 && i<c.labels.length) ? i : null; if(nb!==cv.__hb){ cv.__hb = nb; drawBars(cv,c); } }); cv.addEventListener("mouseleave", ()=>{ cv.__hb=null; if(cv.__bcfg) drawBars(cv,cv.__bcfg); }); }
+}
+function drawDonut(cv, parts, centerLabel){
+  const {g,w,h} = setupCanvas(cv); const total = parts.reduce((a,p)=>a+p.value,0); if(!total) return;
+  const cx = w/2, cy = h/2, R = Math.min(w,h)/2-6, lw = 22; let a0 = -Math.PI/2; g.lineWidth = lw; g.lineCap = "butt";
+  parts.forEach(p => { if(!p.value) return; const a1 = a0 + p.value/total*Math.PI*2; g.strokeStyle = p.color; g.beginPath(); g.arc(cx,cy,R-lw/2,a0,a1 - (parts.filter(q=>q.value).length>1?0.02:0)); g.stroke(); a0 = a1; });
+  g.fillStyle = "#f5f5f7"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 22px "+getComputedStyle(document.body).fontFamily; g.fillText(String(total), cx, cy-6);
+  g.fillStyle = COL.text; g.font = "11px "+getComputedStyle(document.body).fontFamily; g.fillText(centerLabel, cx, cy+14);
+}
+function legend(id, items){ const el = $(id); const sig = JSON.stringify(items); if(el.__sig===sig) return; el.__sig = sig; el.innerHTML = ""; items.forEach(([c,t]) => { const s = document.createElement("span"); const i = document.createElement("i"); i.style.background = c; s.append(i, t); el.append(s); }); }
+function toggleEmpty(id, empty){ $(id+"-e").classList.toggle("hidden", !empty); const cv = $(id); cv.style.visibility = empty ? "hidden" : "visible"; }
+
+function drawCharts(){
+  if(S.view!=="analytics") return;
+  const H = S.H, d = S.d;
+  // gesture timeline
+  const gb = S.buckets, gHas = gb.some(b => b.g>0);
+  toggleEmpty("c-gest", !gHas); if(gHas){ drawLine($("c-gest"), {t:gb.map(b=>b.t), series:[{name:"Gesture actions",color:COL.violet,data:gb.map(b=>b.g),fill:true}], unit:"", yMax:Math.max(4, niceMax(Math.max(...gb.map(b=>b.g))))}); bindHover($("c-gest")); legend("c-gest-l",[[COL.violet,"completed gesture actions per 10 s"]]); } else legend("c-gest-l",[]);
+  // voice bar
+  const counts = {}; S.voiceEvents.filter(e => e.command).forEach(e => counts[e.command] = (counts[e.command]||0)+1);
+  const entries = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  toggleEmpty("c-vcmd", !entries.length); if(entries.length){ drawBars($("c-vcmd"), {labels:entries.map(e=>(VOICE_LABEL[e[0]]||e[0])), values:entries.map(e=>e[1])}); legend("c-vcmd-l",[[COL.violet,"recognized voice commands (this page session)"]]); } else legend("c-vcmd-l",[]);
+  // donuts
+  const ga = d ? d.gesture_actions : 0, va = d ? d.voice_actions : 0, ok = d ? d.actions_ok : 0, bad = d ? d.actions_failed : 0;
+  toggleEmpty("c-mix", !(ga+va)); $("c-mix").style.display = (ga+va) ? "" : "none";
+  if(ga+va){ drawDonut($("c-mix"), [{value:ga,color:COL.violet},{value:va,color:COL.silver}], "actions"); legend("c-mix-l",[[COL.violet,"Gesture · "+ga+" ("+Math.round(ga/(ga+va)*100)+"%)"],[COL.silver,"Voice · "+va+" ("+Math.round(va/(ga+va)*100)+"%)"]]); } else legend("c-mix-l",[]);
+  toggleEmpty("c-res", !(ok+bad)); $("c-res").style.display = (ok+bad) ? "" : "none";
+  if(ok+bad){ drawDonut($("c-res"), [{value:ok,color:COL.ok},{value:bad,color:COL.err}], "actions"); legend("c-res-l",[[COL.ok,"Successful · "+ok],[COL.err,"Failed · "+bad]]); } else legend("c-res-l",[]);
+  // time series
+  const T = H.t, has = (a) => a.some(v => v!==null);
+  toggleEmpty("c-fps", !has(H.fps)); if(has(H.fps)){ drawLine($("c-fps"), {t:T, series:[{name:"FPS",color:COL.violet,data:H.fps}], unit:""}); bindHover($("c-fps")); legend("c-fps-l",[[COL.violet,"frames per second (while running)"]]); } else legend("c-fps-l",[]);
+  toggleEmpty("c-sys", !T.length); if(T.length){ drawLine($("c-sys"), {t:T, series:[{name:"CPU",color:COL.violet,data:H.cpu},{name:"RAM",color:COL.silver,data:H.ram}], unit:"%", yMax:100}); bindHover($("c-sys")); legend("c-sys-l",[[COL.violet,"CPU %"],[COL.silver,"RAM %"]]); } else legend("c-sys-l",[]);
+  toggleEmpty("c-conf", !has(H.conf)); if(has(H.conf)){ drawLine($("c-conf"), {t:T, series:[{name:"Confidence",color:COL.ok,data:H.conf}], unit:"%", yMax:100}); bindHover($("c-conf")); legend("c-conf-l",[[COL.ok,"classifier confidence while a hand is in view"]]); } else legend("c-conf-l",[]);
+  const ev = S.voiceEvents.filter(e => e.command && e.latency!=null);
+  toggleEmpty("c-lat", !ev.length); if(ev.length){ drawLine($("c-lat"), {t:ev.map(e=>e.t), series:[{name:"Latency",color:COL.warn,data:ev.map(e=>e.latency)}], unit:" ms", points:true}); bindHover($("c-lat")); const avg = ev.reduce((a,e)=>a+e.latency,0)/ev.length; legend("c-lat-l",[[COL.warn,"speech end → action · average "+Math.round(avg)+" ms over "+ev.length+" command"+(ev.length===1?"":"s")]]); } else legend("c-lat-l",[]);
+  CHARTS.forEach(c => { setText($(c.id+"-tag"), ""); });
+}
+const VOICE_LABEL = {}; VOICE_REF.forEach(c => c.items.forEach(i => VOICE_LABEL[i.key] = i.label));
+if(window.ResizeObserver) new ResizeObserver(() => drawCharts()).observe($("charts"));
+
+/* ===================================================================
+   Polling and history capture
+   =================================================================== */
+function ingest(d){
+  const now = Date.now();
+  // logs (server ids are increasing; a lower cursor means the server restarted)
+  if(d.log_cursor < S.logCursor){ S.logCursor = 0; }
+  (d.logs||[]).forEach(e => { if(e.id > S.logCursor || e.id<0) S.logs.push(e); });
+  S.logCursor = d.log_cursor; if(S.logs.length > 2500){ const cut = S.logs.length-2000; S.logs.splice(0,cut); S.logClear = Math.max(0, S.logClear-cut); }
+  S.lvlCursor = d.lvl_cursor;
+  // microphone samples for the waveform
+  if(Array.isArray(d.mic_levels) && d.mic_levels.length){ S.wave.push(...d.mic_levels); if(S.wave.length>400) S.wave.splice(0,S.wave.length-400); S.waveShift = d.mic_levels.length; S.waveAt = performance.now(); }
+  // voice events: only genuinely new utterances, detected by the engine's sequence counter
+  if(S.lastSeq === null || d.voice_seq < S.lastSeq){ S.lastSeq = d.voice_seq; }
+  else if(d.voice_seq > S.lastSeq){
+    S.lastSeq = d.voice_seq;
+    if(d.voice && d.voice!=="—") S.voiceEvents.push({t:now, text:d.voice, command:d.voice_command||"", ok:d.voice_ok, latency:d.voice_command ? d.voice_latency_ms : null});
+    if(S.voiceEvents.length>500) S.voiceEvents.shift();
+  }
+  // 1 Hz history
+  if(now - S.lastSample >= 1000){
+    S.lastSample = now; const H = S.H, on = engineOn(d) && d.engine_state==="running", live = on && d.camera_status==="processing";
+    H.t.push(now); H.cpu.push(d.cpu_percent); H.ram.push(d.ram_percent);
+    H.fps.push(live ? d.fps : null); H.conf.push(live && d.hand_detected ? Math.round((d.confidence||0)*100) : null); H.lat.push(live ? d.latency_ms : null);
+    if(H.t.length>900) Object.keys(H).forEach(k => H[k].shift());
+    // 10 s buckets of completed gesture actions
+    if(on){
+      const delta = S.lastGA===null || d.gesture_actions < S.lastGA ? 0 : d.gesture_actions - S.lastGA; S.lastGA = d.gesture_actions;
+      const id = Math.floor(now/10000), last = S.buckets[S.buckets.length-1];
+      if(!last){ S.buckets.push({id,t:id*10000,g:delta}); }
+      else { for(let k=last.id+1;k<=id;k++) S.buckets.push({id:k,t:k*10000,g:0}); S.buckets[S.buckets.length-1].g += delta; }
+      if(S.buckets.length>90) S.buckets.shift();
+    } else S.lastGA = null;
+  }
+}
+
+let pollTimer = null, polling = false;
+async function poll(now){
+  if(polling && !now) return; polling = true;
+  try{
+    const url = "/api/telemetry?since="+S.logCursor+(S.lvlCursor!==null?"&lvl="+S.lvlCursor:"");
+    const r = await fetch(url, {cache:"no-store"});
+    if(r.status===401){ onAuthLost(); return; }
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const d = await r.json();
+    if(S.fails>=2) logLocal("SUCCESS","UI","Backend connection restored.");
+    S.fails = 0; S.d = d; ingest(d); render(); renderLogs(); if(S.view==="analytics") drawCharts();
+  }catch(e){
+    S.fails++; if(S.fails===2) logLocal("ERROR","UI","Backend connection lost: "+e.message); render();
+  }finally{
+    polling = false; clearTimeout(pollTimer); pollTimer = setTimeout(poll, document.hidden ? 2000 : (S.view==="voice" ? 300 : 500));
+  }
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden) poll(true); });
+
+setInterval(() => { $("clock").textContent = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})+"  "+new Date().toLocaleTimeString("en-GB"); }, 1000);
+$("clock").textContent = new Date().toLocaleTimeString("en-GB");
+
+showView(location.hash.slice(1) || "overview");
+poll();
+</script>
+</body>
+</html>
